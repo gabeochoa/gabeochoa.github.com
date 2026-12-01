@@ -2888,7 +2888,7 @@ var orig=window.selectPhoto;if(typeof orig==="function"){window.selectPhoto=func
 size();redraw();if(window.ResizeObserver){new ResizeObserver(function(){if(size())redraw();}).observe(svg);}window.addEventListener("resize",function(){if(size())redraw();});})();
 </script>
 <script>(function(){
-var ALL=PHOTOS.slice(),vg=document.getElementById("viewGrp");if(!vg)return;
+var ALL=PHOTOS.slice();window.ALL_PHOTOS=ALL;var vg=document.getElementById("viewGrp");if(!vg)return;
 var KINDS=[{flag:"clip",key:"us_showClippings",id:"clipToggle",label:"\ud83d\udcf0 Clippings",title:"Photos cut out of newspapers, magazines and books"},
  {flag:"movie",key:"us_showMovies",id:"movieToggle",label:"\ud83c\udfac Movie scenes",title:"Frames from films shot at Union Square"}];
 var show={},any=false;
@@ -3042,4 +3042,23 @@ wrap.addEventListener("pointerup",function(){drag=null;});
 wrap.addEventListener("click",function(e){if(s>1){e.stopPropagation();e.preventDefault();}},true);
 wrap.addEventListener("dblclick",function(e){if(s>1){reset();e.stopPropagation();e.preventDefault();}},true);
 new MutationObserver(function(){s=1;x=0;y=0;im.style.transformOrigin="";im.style.cursor="";}).observe(im,{attributes:true,attributeFilter:["src"]});
+})();</script><script id="share-link">(function(){
+var OUT={slideshow:"slideshow",walk:"walk",spots:"same-spot",recon:"photogrammetry",buildings:"buildings",all:"all-photos",add:"add"};
+var IN={"slideshow":"slideshow","walk":"walk","same-spot":"spots","samespot":"spots","spots":"spots","photogrammetry":"recon","recon":"recon","buildings":"buildings","all-photos":"all","all":"all"};
+var ready=false;
+function sync(){if(!ready)return;try{var u=new URL(location.href),p=window.current,v=document.body.dataset.view||"slideshow";
+ if(p&&p.id)u.searchParams.set("photo_id",p.id);u.searchParams.set("mode",OUT[v]||v);
+ var s=u.pathname+"?"+u.searchParams.toString()+u.hash;if(s!==location.pathname+location.search+location.hash)history.replaceState(history.state,"",s);}catch(e){}}
+var orig=window.selectPhoto;if(typeof orig==="function"){window.selectPhoto=function(){var r=orig.apply(this,arguments);sync();return r;};}
+new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["data-view"]});
+function find(id){var all=(window.ALL_PHOTOS||window.PHOTOS||[]).concat(window.PREPARK||[],window.userPhotos||[]);for(var i=0;i<all.length;i++)if(all[i].id===id)return all[i];return null;}
+function start(){try{var q=new URLSearchParams(location.search),m=IN[(q.get("mode")||"").toLowerCase()],id=q.get("photo_id");
+ if(id){var p=find(id);if(p){try{
+  var shown=(window.PHOTOS||[]).concat(window.PREPARK||[]).some(function(o){return o.id===id;});
+  if(!shown){var cb=document.getElementById(p.movie?"movieToggle":(p.clip?"clipToggle":""));if(cb&&!cb.checked){cb.checked=true;if(cb.onchange)cb.onchange();}}
+  if(p.era&&window.setEra&&window.currentEra!==p.era)setEra(p.era,true);
+  selectPhoto(id);}catch(e){window.__shareErr=String(e);}}}
+ if(m&&window.setView&&m!==(document.body.dataset.view||"slideshow"))setView(m);}catch(e){window.__shareErr=(window.__shareErr||"")+" | "+e;}
+ ready=true;if(location.search)sync();}
+if(document.readyState==="complete")setTimeout(start,60);else window.addEventListener("load",function(){setTimeout(start,60);},{once:true});
 })();</script></body></html>
