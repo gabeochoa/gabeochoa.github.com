@@ -4,6 +4,12 @@ const search = document.getElementById('search');
 const sort = document.getElementById('sort');
 const filters = [...document.querySelectorAll('[data-filter]')];
 const gallery = document.getElementById('gallery');
+// Previews use thumbnails derived from the first screenshot; the gallery
+// still opens the full 1280px file. scripts/import-screenshots.cjs
+// generates these widths and verify-projects.cjs checks them — keep in sync.
+const THUMB_WIDTHS = [480, 960];
+const FEATURED_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 1020px) calc((100vw - 64px) / 2), 478px';
+const LIST_SIZES = '(max-width: 640px) calc(100vw - 32px), 240px';
 let category = 'all';
 let galleryProject;
 let galleryIndex = 0;
@@ -21,7 +27,7 @@ function link(text, href) {
   return node;
 }
 
-function projectCard(project) {
+function projectCard(project, { featured = false, index = Infinity } = {}) {
   const card = element('article', 'project' + (project.screenshots.length ? '' : ' no-image'));
   card.dataset.project = project.name;
   const content = element('div', 'project-content');
@@ -41,13 +47,25 @@ function projectCard(project) {
     preview.type = 'button';
     preview.setAttribute('aria-label', `View ${project.title || project.name} screenshots`);
     preview.setAttribute('aria-haspopup', 'dialog');
+    const shot = project.screenshots[0];
     const image = element('img');
-    image.src = project.screenshots[0].src;
-    image.alt = project.screenshots[0].caption;
-    image.loading = 'lazy';
+    const widths = THUMB_WIDTHS.filter(width => width < shot.width);
+    if (widths.length) {
+      const thumb = width => shot.src.replace(/\.webp$/, `-${width}w.webp`);
+      image.srcset = widths.map(width => `${thumb(width)} ${width}w`).join(', ');
+      image.sizes = featured ? FEATURED_SIZES : LIST_SIZES;
+      image.src = thumb(widths[widths.length - 1]);
+    } else {
+      image.src = shot.src;
+    }
+    image.alt = shot.caption;
+    // The first featured row is on screen at load, so lazy would only delay it.
+    const aboveFold = featured && index < 2;
+    image.loading = aboveFold ? 'eager' : 'lazy';
+    if (featured && index === 0) image.fetchPriority = 'high';
     image.decoding = 'async';
-    image.width = project.screenshots[0].width;
-    image.height = project.screenshots[0].height;
+    image.width = shot.width;
+    image.height = shot.height;
     const caption = element('span', 'preview-caption');
     caption.append(element('span', '', 'view screenshots'), element('span', '', String(project.screenshots.length)));
     preview.append(image, caption);
@@ -67,7 +85,7 @@ function render() {
     const dateOrder = (a.updated || '').localeCompare(b.updated || '');
     return (sort.value === 'oldest' ? dateOrder : -dateOrder) || a.name.localeCompare(b.name);
   });
-  document.getElementById('project-list').replaceChildren(...projects.map(projectCard));
+  document.getElementById('project-list').replaceChildren(...projects.map(project => projectCard(project)));
   document.getElementById('projects-section').hidden = !projects.length;
   document.getElementById('empty').hidden = projects.length !== 0;
   document.getElementById('result-count').textContent = `${projects.length} of ${REST.length} projects`;
@@ -84,6 +102,9 @@ function showScreenshot() {
   document.getElementById('gallery-position').textContent = `${galleryIndex + 1} / ${galleryProject.screenshots.length}`;
   document.getElementById('gallery-previous').disabled = galleryIndex === 0;
   document.getElementById('gallery-next').disabled = galleryIndex === galleryProject.screenshots.length - 1;
+  // Warm the next full-size screenshot so "next" doesn't sit on the network.
+  const next = galleryProject.screenshots[galleryIndex + 1];
+  if (next) new Image().src = next.src;
 }
 
 function openGallery(project) {
@@ -120,5 +141,5 @@ gallery.addEventListener('keydown', event => {
     moveScreenshot(event.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-document.getElementById('featured-grid').replaceChildren(...FEATURED.map(projectCard));
+document.getElementById('featured-grid').replaceChildren(...FEATURED.map((project, index) => projectCard(project, { featured: true, index })));
 render();

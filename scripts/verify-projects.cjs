@@ -20,8 +20,25 @@ for (const project of projects) {
   }
 }
 
+// Preview thumbnails for each project's first screenshot; projects.js
+// requests these by name, so a missing one is a broken card, not a slow one.
+// Run `node scripts/import-screenshots.cjs --thumbs` to rebuild them.
+const THUMB_WIDTHS = [480, 960];
+const thumbsFor = shot => THUMB_WIDTHS.filter(w => w < shot.width)
+  .map(w => shot.src.replace(/\.webp$/, `-${w}w.webp`));
+const thumbs = projects.filter(p => p.screenshots.length).flatMap(p => thumbsFor(p.screenshots[0]));
+for (const thumb of thumbs) assert.ok(fs.existsSync(path.join(root, thumb)), `missing preview thumbnail ${thumb}`);
+
+// The preload in projects.html must still point at the first featured card.
+const first = projects.find(p => p.featured && p.screenshots.length).screenshots[0];
+const preload = fs.readFileSync(path.join(root, 'projects.html'), 'utf8').match(/^  <link rel="preload" as="image".*$/m)?.[0] || '';
+for (const src of thumbsFor(first).length ? thumbsFor(first) : [first.src]) {
+  assert.ok(preload.includes(src), `projects.html preload should reference ${src} (run scripts/import-screenshots.cjs --thumbs)`);
+}
+
 // Every image under images/projects/ should be referenced, or it is 58MB of dead weight again.
-const used = new Set(projects.flatMap(p => p.screenshots.map(s => s.src)));
+const screenshots = projects.flatMap(p => p.screenshots.map(s => s.src));
+const used = new Set([...screenshots, ...thumbs]);
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const orphans = walk(path.join(root, 'images/projects'))
@@ -29,4 +46,4 @@ const orphans = walk(path.join(root, 'images/projects'))
   .filter(f => /\.(png|gif|jpe?g|webp)$/i.test(f) && !used.has(f));
 assert.deepEqual(orphans, [], 'unreferenced images');
 
-console.log(`ok — ${projects.length} projects, ${used.size} screenshots`);
+console.log(`ok — ${projects.length} projects, ${screenshots.length} screenshots, ${thumbs.length} thumbnails`);

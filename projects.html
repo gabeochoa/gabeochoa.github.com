@@ -9,6 +9,10 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="projects.css">
+  <!-- First featured preview; cards render from JS, so without this the
+       browser wouldn't discover the largest image until the scripts ran.
+       scripts/import-screenshots.cjs rewrites this line, verify checks it. -->
+  <link rel="preload" as="image" fetchpriority="high" href="images/projects/2026-09/fh-working-files-960w.webp" imagesrcset="images/projects/2026-09/fh-working-files-480w.webp 480w, images/projects/2026-09/fh-working-files-960w.webp 960w" imagesizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1020px) calc((100vw - 64px) / 2), 478px">
   <script src="projects-data.js" defer></script>
   <script src="projects.js" defer></script>
 </head>
